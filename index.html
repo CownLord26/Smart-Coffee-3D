@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART COFFEE 3D — Hệ thống Quản lý & Vận hành Chuỗi Cà phê</title>
+  <link rel="stylesheet" href="css/utilities.css" />
+  <link rel="stylesheet" href="css/theme.css" />
+</head>
+<body class="antialiased h-screen w-screen overflow-hidden relative" style="background:#add9f7; color:#0f172a; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;">
+
+  <!-- FULL-BLEED 3D WEBGL VIEWPORT -->
+  <div id="viewport-wrap" class="absolute inset-0 overflow-hidden">
+    <canvas id="gl-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+    <canvas id="hud-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+  </div>
+
+  <!-- TOP FLOATING HUD BAR (Crisp Frosted White Glass — High Contrast in Chrome & Antigravity!) -->
+  <header class="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
+    <!-- Brand Pill -->
+    <div class="pointer-events-auto glass-panel flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border">
+      <div class="w-8 h-8 rounded-xl flex items-center justify-center text-base font-extrabold shadow-sm shrink-0"
+           style="background: linear-gradient(135deg, #0ea5e9, #0369a1); color: #fff;">
+        ☕
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-extrabold tracking-tight" style="color:#0f172a">SMART COFFEE 3D</div>
+        <div class="text-xs text-muted hidden sm:block">Vận hành Chuỗi 12 Cửa hàng · Multi-Agent</div>
+      </div>
+    </div>
+
+    <!-- Top-Right Action & Camera Pill -->
+    <div class="pointer-events-auto glass-panel flex items-center gap-1.5 px-2 py-1.5 rounded-2xl border flex-wrap">
+      <button id="btn-open-criteria" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl shadow-sm transition-all flex items-center gap-1"
+              style="background: linear-gradient(135deg, #6366f1, #4f46e5); color:#fff;">
+        🧭 5 Công nghệ
+      </button>
+      <button id="btn-open-ops" class="btn-cyan text-xs font-semibold px-3 py-1.5 rounded-xl shadow-sm transition-all flex items-center gap-1">
+        📊 Nghiệp vụ
+      </button>
+      <button id="btn-open-skills" class="btn-amber text-xs font-semibold px-2.5 py-1.5 rounded-xl shadow-sm transition-all flex items-center gap-1">
+        ⚡ Skills (21)
+      </button>
+      <button id="btn-open-hitl" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl shadow-sm transition-all flex items-center gap-1"
+              style="background: #fef3c7; color:#b45309; border:1px solid #f59e0b;">
+        🧑‍💼 Duyệt (<span id="hitl-badge-count">2</span>)
+      </button>
+      <button id="btn-open-dir" class="btn-light text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-colors">
+        👥 18 Nhân sự
+      </button>
+      <div class="h-4 w-px mx-0.5 hidden sm:block" style="background:#cbd5e1"></div>
+      <button data-cam="iso" class="cam-btn text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all">Toàn cảnh</button>
+      <button data-cam="top" class="cam-btn text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all">Trên xuống</button>
+      <button data-cam="front" class="cam-btn text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all">Chính diện</button>
+      <button id="btn-walk" class="btn-light text-xs font-semibold px-2.5 py-1.5 rounded-xl transition-all">
+        🚶 Đi bộ
+      </button>
+      <button id="btn-toggle-hud" title="Ẩn/hiện các bảng điều khiển để ngắm full 3D"
+              class="btn-light text-xs font-semibold px-2 py-1.5 rounded-xl">
+        👁️
+      </button>
+    </div>
+  </header>
+
+  <!-- WALK MODE HINT PILL -->
+  <div id="walk-banner" class="hidden pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full text-xs font-medium shadow-lg backdrop-blur-md border"
+       style="background: rgba(15, 23, 42, 0.92); border-color: rgba(56, 189, 248, 0.55); color: #f8fafc;">
+    🚶 Chế độ đi bộ: <strong>W A S D</strong> di chuyển · <strong>Shift</strong> chạy nhanh · <strong>Kéo chuột</strong> xoay góc nhìn · <strong>Esc</strong> thoát
+  </div>
+
+  <!-- HITL FLOATING TOAST NOTIFICATION (When an AI Agent needs Human Approval) -->
+  <div id="hitl-toast" class="hidden glass-panel absolute top-16 left-1/2 -translate-x-1/2 z-30 px-3.5 py-2 rounded-2xl border flex items-center gap-2.5 shadow-xl max-w-md"
+       style="border-color:#f59e0b !important; background: rgba(255, 251, 235, 0.97);">
+    <span class="text-sm shrink-0">🧑‍💼</span>
+    <div id="hitl-toast-text" class="text-xs font-semibold truncate" style="color:#78350f"></div>
+    <button id="hitl-toast-btn" class="btn-amber text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">Xem duyệt</button>
+    <button id="hitl-toast-close" class="text-xs font-bold px-1 text-muted">✕</button>
+  </div>
+
+  <!-- COLLAPSED RESTORE PILLS (Appear when individual panels are minimized) -->
+  <button id="pill-left"
+          class="hidden glass-panel absolute top-16 left-3 z-20 px-3 py-2 rounded-2xl border text-xs font-extrabold flex items-center gap-1.5 hover:brightness-95 transition-all"
+          style="color:#1e3a5f">
+    ☕ 7 Khu vực <span style="color:#0284c7">▸</span>
+  </button>
+
+  <button id="pill-right"
+          class="hidden glass-panel absolute top-16 right-3 z-20 px-3 py-2 rounded-2xl border text-xs font-extrabold flex items-center gap-1.5 hover:brightness-95 transition-all"
+          style="color:#1e3a5f">
+    <span style="color:#0284c7">◂</span> 🤖 7 AI Agent
+  </button>
+
+  <button id="pill-bottom"
+          class="hidden glass-panel absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-2xl border text-xs font-extrabold flex items-center gap-2 hover:brightness-95 transition-all whitespace-nowrap"
+          style="color:#1e3a5f">
+    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+    Điều phối Liên khu vực · <span style="color:#0284c7">Mở lại ▴</span>
+  </button>
+
+  <!-- LEFT FLOATING GLASS SIDEBAR: 7 KHU VỰC NGHIỆP VỤ CÀ PHÊ -->
+  <aside id="left-sidebar"
+         class="flex flex-col glass-panel absolute top-16 left-3 bottom-3 w-60 z-20 rounded-2xl border overflow-hidden transition-all">
+    <div class="px-3 py-2 border-b flex items-center justify-between gap-1.5" style="border-color:#cbd5e1">
+      <span class="text-xs font-extrabold uppercase tracking-wider truncate" style="color:#1e3a5f">7 KHU VỰC CÀ PHÊ</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-xs font-mono font-bold" style="color:#0284c7">12 CN</span>
+        <button id="btn-min-left" title="Thu nhỏ bảng 7 Khu vực"
+                class="btn-light text-xs font-bold px-1.5 py-0.5 rounded-lg leading-none">◀</button>
+      </div>
+    </div>
+    <div id="zone-list" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-1.5"></div>
+  </aside>
+
+  <!-- RIGHT FLOATING GLASS SIDEBAR: 7 AI AGENT & HỒ SƠ NHÂN SỰ -->
+  <aside id="right-sidebar"
+         class="flex flex-col glass-panel absolute top-16 right-3 bottom-3 w-72 z-20 rounded-2xl border overflow-hidden transition-all">
+    <div class="px-3 py-2 border-b flex items-center justify-between gap-1.5" style="border-color:#cbd5e1">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+        <span class="text-xs font-extrabold uppercase tracking-wider truncate" style="color:#1e3a5f">7 AI AGENT & HỒ SƠ</span>
+      </div>
+      <button id="btn-min-right" title="Thu nhỏ bảng 7 AI Agent"
+              class="btn-light text-xs font-bold px-1.5 py-0.5 rounded-lg leading-none shrink-0">▶</button>
+    </div>
+
+    <!-- 7 Lead AI Agents -->
+    <div id="agent-cards" class="p-2 space-y-1.5 overflow-y-auto custom-scroll max-h-[44%] border-b" style="border-color:#cbd5e1"></div>
+
+    <!-- Selected Agent / Staff Live Profile Card -->
+    <div id="agent-profile" class="flex-1 overflow-y-auto custom-scroll p-2.5 space-y-2"></div>
+  </aside>
+
+  <!-- BOTTOM FLOATING ORCHESTRATION DOCK (ĐIỀU PHỐI LIÊN KHU VỰC) -->
+  <section id="bottom-dock"
+           class="glass-panel absolute bottom-3 z-20 rounded-2xl border p-2.5 flex flex-col gap-2 transition-all"
+           style="left: 264px; right: 312px;">
+    <!-- Dock Header Row -->
+    <div class="flex flex-wrap items-center justify-between gap-1.5">
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-extrabold uppercase tracking-wider" style="color:#1e3a5f">ĐIỀU PHỐI LIÊN KHU VỰC</span>
+        <span id="dock-live-pill" class="text-xs px-2 py-0.5 rounded-full font-semibold" style="background: rgba(14,165,233,0.14); color: #0369a1;">
+          ✨ Smart Coffee HQ
+        </span>
+      </div>
+      <div class="flex items-center gap-1 flex-wrap">
+        <button id="btn-auto" class="btn-cyan text-xs font-semibold px-2.5 py-1 rounded-xl">Tự động: BẬT</button>
+        <button id="btn-daily-report" class="btn-light text-xs font-semibold px-2.5 py-1 rounded-xl">
+          Báo cáo Ngày
+        </button>
+        <button id="btn-reset" class="btn-light text-xs font-semibold px-2.5 py-1 rounded-xl">
+          Đặt lại
+        </button>
+        <button id="btn-expand-log" class="btn-light text-xs font-semibold px-2.5 py-1 rounded-xl">
+          Mở rộng ▴
+        </button>
+        <button id="btn-min-bottom" title="Thu nhỏ thanh Điều phối"
+                class="btn-light text-xs font-semibold px-2.5 py-1 rounded-xl">
+          Thu nhỏ ▾
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Workflow Log with Expandable 3-Step AI Reasoning Traces! -->
+    <div id="workflow-log" class="custom-scroll overflow-y-auto space-y-1.5 pr-1 transition-all" style="max-height: 92px;"></div>
+
+    <!-- Bottom Action Bar: Workflow Runner + Direct Command -->
+    <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t" style="border-color:#cbd5e1">
+      <select id="wf-select"
+              class="input-light text-xs px-2.5 py-1.5 rounded-xl font-medium min-w-[175px] flex-1 sm:flex-none">
+        <option value="order">0. Xử lý Đơn Cao Điểm (5 bước)</option>
+        <option value="stock">1. Bổ sung Hạt Arabica & Auto-PO (5 bước)</option>
+        <option value="flash">2. Flash Sale Khung Chiều (5 bước)</option>
+        <option value="iot">3. Xử lý Lỗi Áp suất Máy Pha (5 bước)</option>
+        <option value="report">4. Báo cáo Cuối ngày 12 CN (4 bước)</option>
+      </select>
+      <button id="btn-run-wf" class="btn-cyan text-xs font-semibold px-3 py-1.5 rounded-xl shrink-0">
+        ▶ Chạy
+      </button>
+
+      <form id="dock-cmd-form" class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+        <select id="cmd-agent-select"
+                class="input-light text-xs px-2 py-1.5 rounded-xl font-medium max-w-[130px]">
+          <option value="orch">☕ Điều Phối</option>
+          <option value="pos_lead">🧋 POS & Bar</option>
+          <option value="inv_lead">🫘 Kho BOM</option>
+          <option value="bi_lead">📊 Tài Chính BI</option>
+          <option value="crm_lead">🎁 CSKH CRM</option>
+          <option value="hr_lead">👥 Ca Barista</option>
+          <option value="iot_lead">🔧 IoT & QC</option>
+        </select>
+        <input id="dock-cmd-input" type="text"
+               placeholder="Nhập lệnh cho Agent Smart Coffee..."
+               class="input-light flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-xl focus:outline-none" />
+        <button type="submit" class="btn-cyan text-xs font-semibold px-3 py-1.5 rounded-xl shrink-0">Gửi</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- FULL-SCREEN MODAL: HỆ THỐNG NGHIỆP VỤ 7 KHU VỰC — SMART COFFEE            -->
+  <!-- ========================================================================= -->
+  <div id="ops-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5"
+       style="background: rgba(5, 16, 30, 0.72); backdrop-filter: blur(8px);">
+    <div class="modal-shell w-full max-w-5xl max-h-[90vh] rounded-2xl border shadow-2xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="shrink-0 px-4 py-3 border-b flex items-center justify-between gap-2" style="border-color:#cbd5e1; background:#ffffff;">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl btn-cyan flex items-center justify-center font-bold">☕</div>
+          <div>
+            <h2 class="text-sm font-extrabold" style="color:#0f172a">HỆ THỐNG NGHIỆP VỤ 7 KHU VỰC — SMART COFFEE</h2>
+            <p class="text-xs text-muted">Dữ liệu vận hành mô phỏng tương tác trực tiếp với mô hình 3D (12 Chi nhánh)</p>
+          </div>
+        </div>
+        <button id="btn-close-ops" class="btn-light text-xs font-semibold px-3 py-1.5 rounded-xl">✕ Đóng</button>
+      </div>
+
+      <!-- Modal 8 Tabs -->
+      <div id="ops-tabs" class="shrink-0 flex items-center gap-1 px-4 pt-2 border-b overflow-x-auto custom-scroll" style="border-color:#cbd5e1; background:#ffffff;"></div>
+
+      <!-- Modal Content Body -->
+      <div id="ops-body" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4"></div>
+    </div>
+  </div>
+
+<script src="js/utils.js"></script>
+<script src="js/data/staff.js"></script>
+<script src="js/data/skills.js"></script>
+<script src="js/data/db.js"></script>
+<script src="js/agents/workflow.js"></script>
+<script src="js/3d/engine.js"></script>
+<script src="js/3d/scene.js"></script>
+<script src="js/3d/characters.js"></script>
+<script src="js/3d/camera.js"></script>
+<script src="js/3d/loop.js"></script>
+<script src="js/3d/controls.js"></script>
+<script src="js/ui/sidebars.js"></script>
+<script src="js/agents/hitl.js"></script>
+<script src="js/agents/nlp.js"></script>
+<script src="js/ui/log.js"></script>
+<script src="js/ui/modal.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
