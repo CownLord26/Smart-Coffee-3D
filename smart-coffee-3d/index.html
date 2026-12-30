@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartCoffee3D — Quản lý quán & Điều phối 3D</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="bc-body">
+  <div class="bc-wrap">
+
+    <!-- BILLCAFE3D-STYLE TOP APP BAR -->
+    <header class="appbar">
+      <div class="abl">
+        <div class="brand" title="SmartCoffee3D">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>
+              <path d="M6 2v3M10 2v3M14 2v3"/>
+            </svg>
+          </div>
+          <span class="brand-text">SmartCoffee<span>3D</span></span>
+        </div>
+
+        <nav class="nav" aria-label="Menu quản lý quán">
+          <button data-shop-section="takeaway" class="shop-menu-btn">🛍️ Mang đi</button>
+          <button data-shop-section="kitchen" class="shop-menu-btn">☕ Pha chế <span id="shop-kitchen-badge" class="shop-badge hidden">0</span></button>
+          <button data-shop-section="menu" class="shop-menu-btn">📋 Thực đơn</button>
+          <button data-shop-section="inventory" class="shop-menu-btn">📦 Kho</button>
+          <button data-shop-section="report" class="shop-menu-btn">📈 Báo cáo</button>
+          <button data-shop-section="shift" class="shop-menu-btn">🕒 Ca làm</button>
+          <button data-shop-section="staff" class="shop-menu-btn">👥 Tuyển NV</button>
+        </nav>
+      </div>
+
+      <!-- COMPACT TOP-RIGHT CORNER -->
+      <div class="abr">
+        <button id="btn-theme" class="abr-icon" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">◐</button>
+        <button id="btn-toggle-hud" class="abr-icon" title="Ẩn/hiện các bảng điều khiển" aria-label="Ẩn/hiện các bảng điều khiển">◫</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="bc-main">
+
+      <!-- CENTER COLUMN: BOUNDED 3D STAGE + BOTTOM ORCHESTRATION DOCK -->
+      <div class="bc-center">
+
+        <!-- BOUNDED ROUNDED 3D VIEWPORT -->
+        <div id="viewport-wrap" class="bc-stage">
+          <canvas id="gl-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+          <canvas id="hud-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+          <!-- Floating green takeaway CTA inside stage top-right -->
+          <button id="btn-quick-takeaway" class="bc-ta-cta" title="Tạo đơn mới">
+            🛍️ Tạo đơn mang đi
+          </button>
+
+          <!-- Collapsed restore pill inside stage edge -->
+          <button id="pill-bottom" class="hidden bc-restore-pill bc-restore-bottom">
+            <span class="bc-dot-live"></span>
+            Điều phối · <span class="bc-accent-text">Mở ▴</span>
+          </button>
+
+          <!-- Interaction prompt (near player target) -->
+          <div id="interact-prompt" class="hidden bc-interact-prompt"></div>
+
+          <!-- Compact bottom-right camera & view stack -->
+          <div class="bc-zoom" aria-label="Góc nhìn 3D">
+            <button data-cam="iso" class="cam-btn bc-zoom-btn" title="Toàn cảnh 3D">3D</button>
+            <button data-cam="top" class="cam-btn bc-zoom-btn" title="Nhìn từ trên xuống">⊞</button>
+            <button data-cam="front" class="cam-btn bc-zoom-btn" title="Góc chính diện">⊡</button>
+            <button id="btn-player" class="bc-zoom-btn bc-zoom-active-amber" title="Chế độ nhân vật (góc nhìn thứ 3)">🧍</button>
+            <button id="btn-walk" class="bc-zoom-btn" title="Chế độ đi bộ (góc nhìn thứ 1)">🚶</button>
+          </div>
+        </div>
+
+        <!-- BOTTOM ORCHESTRATION DOCK -->
+        <section id="bottom-dock" class="bc-dock">
+          <div class="bc-dock-head">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="bc-side-title">Điều phối liên khu vực</span>
+              <span id="dock-live-pill" class="bc-live-pill truncate">Smart Coffee HQ</span>
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+              <button id="btn-daily-report" class="btn-light text-xs font-semibold px-2.5 py-1 rounded-lg">Báo cáo ngày</button>
+              <button id="btn-reset" class="btn-light text-xs font-semibold px-2.5 py-1 rounded-lg">Đặt lại</button>
+              <button id="btn-expand-log" class="btn-light text-xs font-semibold px-2.5 py-1 rounded-lg">Mở rộng ▴</button>
+              <button id="btn-min-bottom" title="Thu gọn thanh điều phối" class="btn-light text-xs font-semibold px-2 py-1 rounded-lg">▾</button>
+            </div>
+          </div>
+
+          <div id="workflow-log" class="custom-scroll overflow-y-auto space-y-1.5 pr-1 transition-all" style="max-height: 96px;"></div>
+
+          <div class="bc-dock-bar">
+            <select id="wf-select" class="input-light text-xs px-2.5 py-1.5 rounded-lg font-medium min-w-[175px] flex-1 sm:flex-none">
+              <option value="order">0. Xử lý Đơn Cao Điểm (5 bước)</option>
+              <option value="stock">1. Bổ sung Hạt Arabica & Auto-PO (5 bước)</option>
+              <option value="flash">2. Flash Sale Khung Chiều (5 bước)</option>
+              <option value="iot">3. Xử lý Lỗi Áp suất Máy Pha (5 bước)</option>
+              <option value="report">4. Báo cáo Cuối ngày 12 CN (4 bước)</option>
+            </select>
+            <button id="btn-run-wf" class="btn-cyan text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0">▶ Chạy</button>
+
+            <form id="dock-cmd-form" class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+              <select id="cmd-agent-select" class="input-light text-xs px-2 py-1.5 rounded-lg font-medium max-w-[130px]">
+                <option value="barista_1">☕ Minh Quân</option>
+                <option value="barista_2">☕ Thảo Vy</option>
+                <option value="server_1">🍽️ Hoàng Phúc</option>
+                <option value="warehouse_1">📦 Ngọc Hân</option>
+              </select>
+              <input id="dock-cmd-input" type="text"
+                     placeholder="Nhập lệnh cho Agent Smart Coffee..."
+                     class="input-light flex-1 min-w-0 text-xs px-2.5 py-1.5 rounded-lg focus:outline-none" />
+              <button type="submit" class="btn-cyan text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0">Gửi</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- FLOATING SHOP-MANAGEMENT DRAWER -->
+    <aside id="shop-panel" class="hidden shop-panel" aria-label="Bảng quản lý quán">
+      <div class="shop-panel-head">
+        <div>
+          <div id="shop-panel-title" class="shop-panel-title">Quản lý quán</div>
+          <div class="shop-panel-subtitle">Dữ liệu lưu trên trình duyệt của máy này</div>
+        </div>
+        <button id="shop-panel-close" class="shop-icon-btn" title="Đóng bảng" aria-label="Đóng bảng">✕</button>
+      </div>
+      <div id="shop-panel-body" class="shop-panel-body custom-scroll"></div>
+    </aside>
+
+  </div>
+
+  <script src="js/core/01-data.js"></script>
+  <script src="js/core/02-workflow.js"></script>
+  <script src="js/core/03-webgl-engine.js"></script>
+  <script src="js/world/04-city.js"></script>
+  <script src="js/world/05-cafe-scene.js"></script>
+  <script src="js/world/06-pathfinding.js"></script>
+  <script src="js/world/07-dynamic-mesh.js"></script>
+  <script src="js/view/08-camera-hud.js"></script>
+  <script src="js/view/09-render-controls.js"></script>
+  <script src="js/ui/10-sidebars.js"></script>
+  <script src="js/ui/11-hitl.js"></script>
+  <script src="js/ui/12-nlp-commands.js"></script>
+  <script src="js/ui/13-ops-modal.js"></script>
+  <script src="js/shop/14-fulfillment.js"></script>
+  <script src="js/shop/15-shop-management.js"></script>
+  <script src="js/16-boot.js"></script>
+</body>
+</html>
